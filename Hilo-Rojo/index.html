@@ -1,0 +1,1070 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#030303">
+
+<title>Un hilo, una historia ❤️</title>
+
+<style>
+
+/* =================================
+   CONFIGURACIÓN GENERAL
+================================= */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #030303;
+    font-family: Georgia, serif;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+#pantalla {
+    position: relative;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+
+    background:
+        radial-gradient(
+            ellipse at center,
+            #190a12,
+            #080608 65%,
+            #020202
+        );
+}
+
+/* =================================
+   CANVAS DEL HILO
+================================= */
+
+#hilo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+
+    z-index: 1;
+
+    touch-action: none;
+    cursor: grab;
+
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#hilo:active {
+    cursor: grabbing;
+}
+
+/* =================================
+   TEXTOS
+================================= */
+
+#contenido {
+    position: absolute;
+
+    z-index: 2;
+
+    top: 9%;
+    left: 5%;
+
+    width: 90%;
+
+    text-align: center;
+
+    pointer-events: none;
+
+    transition: opacity 1s ease;
+}
+
+h1 {
+    color: #f5dce4;
+
+    font-weight: normal;
+
+    font-size: clamp(25px, 5vw, 40px);
+
+    margin-bottom: 24px;
+
+    text-shadow: 0 0 25px #d52b59;
+}
+
+#mensaje {
+    color: #eee0e5;
+
+    font-size: clamp(18px, 3vw, 25px);
+
+    line-height: 1.6;
+
+    transition: opacity .5s ease;
+}
+
+#instruccion {
+    color: #bd899b;
+
+    font: 12px Arial, sans-serif;
+
+    letter-spacing: 2px;
+
+    margin-top: 20px;
+
+    text-transform: uppercase;
+}
+
+/* =================================
+   BOTÓN
+================================= */
+
+#continuar {
+    position: absolute;
+
+    z-index: 3;
+
+    bottom: 9%;
+    left: 50%;
+
+    transform: translateX(-50%);
+
+    padding: 15px 30px;
+
+    min-height: 48px;
+
+    border: 1px solid #d64a70;
+
+    border-radius: 40px;
+
+    color: white;
+
+    background: #32101e;
+
+    font-size: 16px;
+
+    cursor: pointer;
+
+    box-shadow: 0 0 25px #e11d4844;
+
+    white-space: nowrap;
+
+    -webkit-tap-highlight-color: transparent;
+}
+
+#continuar:active {
+    background: #70213e;
+
+    transform: translateX(-50%) scale(.96);
+}
+
+/* =================================
+   OCULTAR ELEMENTOS
+================================= */
+
+.oculto {
+    opacity: 0 !important;
+
+    pointer-events: none !important;
+}
+
+/* =================================
+   CELULARES
+================================= */
+
+@media screen and (max-width: 600px) {
+
+    #contenido {
+        top: 9%;
+
+        left: 6%;
+
+        width: 88%;
+    }
+
+    h1 {
+        font-size: clamp(25px, 7vw, 34px);
+
+        margin-bottom: 20px;
+    }
+
+    #mensaje {
+        font-size: clamp(17px, 4.8vw, 22px);
+
+        line-height: 1.5;
+    }
+
+    #instruccion {
+        font-size: 10px;
+
+        letter-spacing: 1.5px;
+
+        margin-top: 15px;
+    }
+
+    #continuar {
+        bottom: max(30px, env(safe-area-inset-bottom));
+
+        min-height: 50px;
+
+        min-width: 165px;
+
+        padding: 14px 24px;
+
+        font-size: 16px;
+    }
+
+}
+
+/* =================================
+   CELULARES PEQUEÑOS
+================================= */
+
+@media screen and (max-width: 360px) {
+
+    #contenido {
+        top: 7%;
+    }
+
+    h1 {
+        font-size: 25px;
+    }
+
+    #mensaje {
+        font-size: 16px;
+    }
+
+}
+
+</style>
+</head>
+
+<body>
+
+<main id="pantalla">
+
+    <canvas id="hilo"></canvas>
+
+    <section id="contenido">
+
+        <h1>Un hilo, una historia...</h1>
+
+        <p id="mensaje">
+            Este hilo, aunque me robé la idea de alguien,
+            lo hice yo, jeje. Mira, tócalo.
+        </p>
+
+        <p id="instruccion">
+            Toca el hilo rojo ❤️
+        </p>
+
+    </section>
+
+    <button id="continuar" class="oculto">
+        Continuar ❤️
+    </button>
+
+</main>
+
+<script>
+
+// ============================================
+// ELEMENTOS
+// ============================================
+
+const canvas = document.getElementById("hilo");
+
+const ctx = canvas.getContext("2d");
+
+const mensaje = document.getElementById("mensaje");
+
+const instruccion = document.getElementById("instruccion");
+
+const contenido = document.getElementById("contenido");
+
+const boton = document.getElementById("continuar");
+
+let W, H, DPR;
+
+let puntos = [];
+
+let objetivos = [];
+
+let escena = 0;
+
+let iniciado = false;
+
+let finalizando = false;
+
+let seleccionado = -1;
+
+let arrastrando = false;
+
+let ultimaPosicion = null;
+
+const CANTIDAD = 180;
+
+// ============================================
+// AJUSTAR TAMAÑO DE PANTALLA
+// ============================================
+
+function ajustar() {
+
+    DPR = Math.min(
+        window.devicePixelRatio || 1,
+        2
+    );
+
+    W = window.innerWidth;
+
+    H = window.innerHeight;
+
+    canvas.width = Math.round(W * DPR);
+
+    canvas.height = Math.round(H * DPR);
+
+    ctx.setTransform(
+        DPR, 0,
+        0, DPR,
+        0, 0
+    );
+
+    if (puntos.length === 0) {
+
+        crearHilo();
+
+    }
+
+    if (finalizando) {
+
+        objetivos = crearPalabra();
+
+    }
+
+}
+
+function crearHilo() {
+
+    puntos = [];
+
+    for (let i = 0; i < CANTIDAD; i++) {
+
+        const t = i / (CANTIDAD - 1);
+
+        puntos.push({
+
+            x: W * (.15 + t * .70),
+
+            y: H * .55 +
+               Math.sin(t * Math.PI * 4) * 28,
+
+            vx: 0,
+
+            vy: 0
+
+        });
+
+    }
+
+}
+
+window.addEventListener("resize", ajustar);
+
+window.addEventListener("orientationchange", ajustar);
+
+ajustar();
+
+// ============================================
+// HISTORIA
+// ============================================
+
+const historia = [
+
+    {
+        texto:
+        "Lo que he sentido contigo en este poco tiempo es como este hilo...",
+
+        ayuda:
+        "Puedes empezar a moverlo."
+    },
+
+    {
+        texto:
+        "Parece simple, pero...",
+
+        ayuda:
+        "Mira lo que pasa cuando lo mueves."
+    },
+
+    {
+        texto:
+        "A veces se enreda...",
+
+        ayuda:
+        "Muévelo y observa cómo cambia."
+    },
+
+    {
+        texto:
+        "Intenta romperlo.",
+
+        ayuda:
+        "Estíralo todo lo que quieras."
+    },
+
+    {
+        texto:
+        "Jamás se rompe.",
+
+        ayuda:
+        "Siempre encuentra la forma de seguir unido."
+    },
+
+    {
+        texto:
+        "Dale forma.",
+
+        ayuda:
+        "Arrástralo y crea las formas que quieras."
+    },
+
+    {
+        texto:
+        "Pero al final del día...",
+
+        ayuda:
+        "Juega un poquito más. Intenta desenredarlo."
+    }
+
+];
+
+// ============================================
+// MOSTRAR MENSAJES
+// ============================================
+
+function mostrarEscena() {
+
+    if (escena >= historia.length) {
+
+        iniciarFinal();
+
+        return;
+
+    }
+
+    const actual = historia[escena];
+
+    mensaje.style.opacity = "0";
+
+    setTimeout(() => {
+
+        mensaje.textContent = actual.texto;
+
+        instruccion.textContent = actual.ayuda;
+
+        mensaje.style.opacity = "1";
+
+    }, 350);
+
+    if (escena === 5) {
+
+        boton.textContent = "Ya le di forma ❤️";
+
+    } else if (escena === 6) {
+
+        boton.textContent = "Ver la conclusión ❤️";
+
+    } else {
+
+        boton.textContent = "Continuar ❤️";
+
+    }
+
+    boton.classList.remove("oculto");
+
+    escena++;
+
+}
+
+// ============================================
+// INICIAR HISTORIA
+// ============================================
+
+function comenzarHistoria() {
+
+    if (iniciado || finalizando) return;
+
+    iniciado = true;
+
+    mostrarEscena();
+
+}
+
+// ============================================
+// BOTÓN
+// ============================================
+
+boton.addEventListener("click", () => {
+
+    if (!iniciado) {
+
+        comenzarHistoria();
+
+        return;
+
+    }
+
+    if (!finalizando) {
+
+        mostrarEscena();
+
+    }
+
+});
+
+// ============================================
+// POSICIÓN DEL DEDO O MOUSE
+// ============================================
+
+function obtenerPosicion(e) {
+
+    const rect = canvas.getBoundingClientRect();
+
+    return {
+
+        x: e.clientX - rect.left,
+
+        y: e.clientY - rect.top
+
+    };
+
+}
+
+// ============================================
+// ENCONTRAR EL PUNTO DEL HILO
+// ============================================
+
+function buscarPunto(pos) {
+
+    let mejor = -1;
+
+    let distanciaMinima = 65;
+
+    puntos.forEach((p, i) => {
+
+        const d = Math.hypot(
+            p.x - pos.x,
+            p.y - pos.y
+        );
+
+        if (d < distanciaMinima) {
+
+            distanciaMinima = d;
+
+            mejor = i;
+
+        }
+
+    });
+
+    return mejor;
+
+}
+
+// ============================================
+// TOCAR EL HILO
+// ============================================
+
+canvas.addEventListener("pointerdown", e => {
+
+    if (finalizando) return;
+
+    const pos = obtenerPosicion(e);
+
+    if (!iniciado) {
+
+        comenzarHistoria();
+
+    }
+
+    const indice = buscarPunto(pos);
+
+    if (indice !== -1) {
+
+        arrastrando = true;
+
+        seleccionado = indice;
+
+        ultimaPosicion = pos;
+
+        canvas.setPointerCapture(e.pointerId);
+
+    }
+
+});
+
+// ============================================
+// ARRASTRAR EL HILO
+// ============================================
+
+canvas.addEventListener("pointermove", e => {
+
+    if (
+        !arrastrando ||
+        seleccionado < 0 ||
+        finalizando
+    ) return;
+
+    const pos = obtenerPosicion(e);
+
+    const p = puntos[seleccionado];
+
+    p.x = pos.x;
+
+    p.y = pos.y;
+
+    p.vx = (pos.x - ultimaPosicion.x) * .8;
+
+    p.vy = (pos.y - ultimaPosicion.y) * .8;
+
+    ultimaPosicion = pos;
+
+    // Transmitir el movimiento a los puntos cercanos.
+
+    for (let i = 1; i <= 12; i++) {
+
+        const izquierda = puntos[seleccionado - i];
+
+        const derecha = puntos[seleccionado + i];
+
+        if (izquierda) {
+
+            izquierda.x +=
+                (pos.x - izquierda.x) * .055;
+
+            izquierda.y +=
+                (pos.y - izquierda.y) * .055;
+
+        }
+
+        if (derecha) {
+
+            derecha.x +=
+                (pos.x - derecha.x) * .055;
+
+            derecha.y +=
+                (pos.y - derecha.y) * .055;
+
+        }
+
+    }
+
+});
+
+// ============================================
+// SOLTAR EL HILO
+// ============================================
+
+function soltar() {
+
+    arrastrando = false;
+
+    seleccionado = -1;
+
+    ultimaPosicion = null;
+
+}
+
+canvas.addEventListener("pointerup", soltar);
+
+canvas.addEventListener("pointercancel", soltar);
+
+// ============================================
+// CREAR LAS LETRAS TE AMO
+// ============================================
+
+function crearPalabra() {
+
+    const letras = [
+
+        // T
+
+        [
+            [0,0],
+            [1,0],
+            [.5,0],
+            [.5,1]
+        ],
+
+        // E
+
+        [
+            [0,0],
+            [0,1],
+            [.85,1],
+            [0,1],
+            [0,.5],
+            [.75,.5],
+            [0,.5],
+            [0,0],
+            [.85,0]
+        ],
+
+        // A
+
+        [
+            [0,1],
+            [.5,0],
+            [1,1],
+            [.8,.55],
+            [.2,.55]
+        ],
+
+        // M
+
+        [
+            [0,1],
+            [0,0],
+            [.5,.55],
+            [1,0],
+            [1,1]
+        ],
+
+        // O
+
+        Array.from({length: 65}, (_, i) => {
+
+            const a = Math.PI * 2 * i / 64;
+
+            return [
+
+                .5 + .5 * Math.cos(a),
+
+                .5 + .5 * Math.sin(a)
+
+            ];
+
+        })
+
+    ];
+
+    // Adaptación automática a pantallas grandes y pequeñas.
+
+    const altoLetra = Math.min(
+
+        H * .20,
+
+        (W * .90) / 4.36,
+
+        130
+
+    );
+
+    const anchoLetra = altoLetra * .68;
+
+    const espacio = altoLetra * .24;
+
+    const anchoTotal =
+        anchoLetra * 5 + espacio * 4;
+
+    const inicioX = (W - anchoTotal) / 2;
+
+    const inicioY = H * .43;
+
+    const ruta = [];
+
+    letras.forEach((letra, indice) => {
+
+        const baseX =
+            inicioX + indice * (anchoLetra + espacio);
+
+        letra.forEach(p => {
+
+            ruta.push({
+
+                x: baseX + p[0] * anchoLetra,
+
+                y: inicioY + p[1] * altoLetra
+
+            });
+
+        });
+
+    });
+
+    // Interpolar los puntos para suavizar el recorrido.
+
+    const densa = [];
+
+    for (let i = 0; i < ruta.length - 1; i++) {
+
+        const a = ruta[i];
+
+        const b = ruta[i + 1];
+
+        const largo = Math.hypot(
+            b.x - a.x,
+            b.y - a.y
+        );
+
+        const pasos = Math.max(
+            2,
+            Math.ceil(largo / 3)
+        );
+
+        for (let j = 0; j < pasos; j++) {
+
+            const t = j / pasos;
+
+            densa.push({
+
+                x: a.x + (b.x - a.x) * t,
+
+                y: a.y + (b.y - a.y) * t
+
+            });
+
+        }
+
+    }
+
+    densa.push(ruta[ruta.length - 1]);
+
+    // Calcular distancias acumuladas.
+
+    const acumuladas = [0];
+
+    for (let i = 1; i < densa.length; i++) {
+
+        const a = densa[i - 1];
+
+        const b = densa[i];
+
+        acumuladas.push(
+
+            acumuladas[i - 1] +
+
+            Math.hypot(
+                b.x - a.x,
+                b.y - a.y
+            )
+
+        );
+
+    }
+
+    const longitud =
+        acumuladas[acumuladas.length - 1];
+
+    const resultado = [];
+
+    // Distribuir los puntos del hilo en las letras.
+
+    for (let i = 0; i < CANTIDAD; i++) {
+
+        const objetivo =
+            longitud * i / (CANTIDAD - 1);
+
+        let j = 1;
+
+        while (
+            j < acumuladas.length - 1 &&
+            acumuladas[j] < objetivo
+        ) {
+
+            j++;
+
+        }
+
+        const a = densa[j - 1];
+
+        const b = densa[j];
+
+        const tramo =
+            acumuladas[j] - acumuladas[j - 1];
+
+        const t = tramo > 0
+            ? (objetivo - acumuladas[j - 1]) / tramo
+            : 0;
+
+        resultado.push({
+
+            x: a.x + (b.x - a.x) * t,
+
+            y: a.y + (b.y - a.y) * t
+
+        });
+
+    }
+
+    return resultado;
+
+}
+
+// ============================================
+// FINAL DE LA HISTORIA
+// ============================================
+
+function iniciarFinal() {
+
+    finalizando = true;
+
+    // Desaparecen todos los textos y botones.
+
+    contenido.classList.add("oculto");
+
+    boton.classList.add("oculto");
+
+    // Crear el destino de las letras.
+
+    objetivos = crearPalabra();
+
+    // Preparar el hilo para transformarse.
+
+    puntos.forEach((p, i) => {
+
+        const a = i / (CANTIDAD - 1);
+
+        p.x =
+            W * .5 + Math.sin(a * 20) * 100;
+
+        p.y =
+            H * .5 + Math.cos(a * 15) * 100;
+
+        p.vx = 0;
+
+        p.vy = 0;
+
+    });
+
+}
+
+// ============================================
+// ANIMACIÓN
+// ============================================
+
+function dibujar() {
+
+    ctx.clearRect(0, 0, W, H);
+
+    if (finalizando) {
+
+        puntos.forEach((p, i) => {
+
+            const destino = objetivos[i];
+
+            p.x +=
+                (destino.x - p.x) * .025;
+
+            p.y +=
+                (destino.y - p.y) * .025;
+
+        });
+
+    } else {
+
+        puntos.forEach((p, i) => {
+
+            if (
+                arrastrando &&
+                i === seleccionado
+            ) return;
+
+            p.vx *= .94;
+
+            p.vy *= .94;
+
+            p.x += p.vx;
+
+            p.y += p.vy;
+
+            p.y += Math.sin(
+                performance.now() * .001 + i * .2
+            ) * .12;
+
+        });
+
+    }
+
+    // ========================================
+    // DIBUJAR UN ÚNICO HILO ROJO
+    // ========================================
+
+    ctx.beginPath();
+
+    puntos.forEach((p, i) => {
+
+        if (i === 0) {
+
+            ctx.moveTo(p.x, p.y);
+
+        } else {
+
+            ctx.lineTo(p.x, p.y);
+
+        }
+
+    });
+
+    ctx.lineCap = "round";
+
+    ctx.lineJoin = "round";
+
+    // Sombra exterior.
+
+    ctx.strokeStyle = "#710d2d";
+
+    ctx.lineWidth = 10;
+
+    ctx.shadowColor = "#ff174f";
+
+    ctx.shadowBlur = 25;
+
+    ctx.stroke();
+
+    // Cuerpo rojo.
+
+    ctx.strokeStyle = "#ed315b";
+
+    ctx.lineWidth = 4;
+
+    ctx.shadowBlur = 13;
+
+    ctx.stroke();
+
+    // Brillo central.
+
+    ctx.strokeStyle = "#ff9bad";
+
+    ctx.lineWidth = 1.2;
+
+    ctx.shadowBlur = 5;
+
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+
+    requestAnimationFrame(dibujar);
+
+}
+
+// ============================================
+// INICIAR TODO
+// ============================================
+
+dibujar();
+
+</script>
+
+</body>
+</html>
